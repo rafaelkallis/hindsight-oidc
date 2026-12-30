@@ -25,7 +25,7 @@ const EnvPrefix = "HINDSIGHT_OIDC_"
 
 // DefaultAPIKeyEnv is the environment variable read for the Hindsight API key
 // when hindsight.api_key_env is not set.
-const DefaultAPIKeyEnv = "HINDSIGHT_API_KEY"
+const DefaultAPIKeyEnv = "HINDSIGHT_API_KEY" //nolint:gosec // env var name, not a credential
 
 // Load reads the YAML config file at path, applies environment-variable
 // overrides, fills defaults for omitted values, resolves the Hindsight API
@@ -75,7 +75,9 @@ func Load(path string) (*Config, error) {
 func rejectExplicitEmpty(raw []byte) error {
 	var doc map[string]any
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return nil // strict decoder already rejected malformed YAML
+		// The strict decoder has already parsed this document; a second
+		// decode failure is unexpected and surfaced as an error.
+		return fmt.Errorf("parse config for validation: %w", err)
 	}
 	authz, ok := doc["authorization"].(map[string]any)
 	if !ok {
@@ -255,7 +257,7 @@ func yamlKey(field reflect.StructField) string {
 // setFromEnv converts raw env text to the field's type. Lists accept
 // comma-separated values; maps accept comma-separated key=value pairs.
 func setFromEnv(field reflect.Value, raw string) error {
-	if field.Kind() == reflect.Ptr {
+	if field.Kind() == reflect.Pointer {
 		elem := reflect.New(field.Type().Elem())
 		if err := setFromEnv(elem.Elem(), raw); err != nil {
 			return err

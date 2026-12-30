@@ -283,7 +283,7 @@ func (p *Proxy) Forward(w http.ResponseWriter, r *http.Request, maxRequestBodyBy
 		return p.writeGatewayError(w, http.StatusBadGateway, ReasonUpstreamError, "build upstream request", err, 0)
 	}
 
-	resp, err := p.client.Do(outReq)
+	resp, err := p.client.Do(outReq) //nolint:gosec // target URL is operator-configured hindsight.base_url, not request input
 	if err != nil {
 		bytesIn := uploadBytes(upload)
 		if upload != nil && upload.exceeded.Load() {
@@ -354,7 +354,7 @@ func uploadBytes(u *uploadReader) int64 {
 // the inbound request (so client disconnects cancel it), path+raw query
 // joined onto the base URL, headers minus hop-by-hop.
 func (p *Proxy) buildOutbound(r *http.Request, body io.Reader) (*http.Request, error) {
-	outReq, err := http.NewRequestWithContext(r.Context(), r.Method, p.upstreamURL(r).String(), body)
+	outReq, err := http.NewRequestWithContext(r.Context(), r.Method, p.upstreamURL(r).String(), body) //nolint:gosec // target URL is operator-configured hindsight.base_url, not request input
 	if err != nil {
 		return nil, err
 	}

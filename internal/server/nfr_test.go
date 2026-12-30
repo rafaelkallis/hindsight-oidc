@@ -174,11 +174,11 @@ func TestTCNFR02ConcurrencyAndReloadChurn(t *testing.T) {
 				t.Errorf("valid request = %d %q, want 200 ok", res.status, res.body)
 			}
 		case 1:
-			if res.status != http.StatusForbidden || mustJSONFieldNoT(res.body, "error") != "insufficient_scope" {
+			if res.status != http.StatusForbidden || errorFieldNoT(res.body) != "insufficient_scope" {
 				t.Errorf("invalid-scope request = %d %q, want 403 insufficient_scope", res.status, res.body)
 			}
 		case 2:
-			if res.status != http.StatusUnauthorized || mustJSONFieldNoT(res.body, "error") != "invalid_signature" {
+			if res.status != http.StatusUnauthorized || errorFieldNoT(res.body) != "invalid_signature" {
 				t.Errorf("invalid-signature request = %d %q, want 401 invalid_signature", res.status, res.body)
 			}
 		case 3:
@@ -194,7 +194,7 @@ func TestTCNFR02ConcurrencyAndReloadChurn(t *testing.T) {
 				// Config B snapshot: added route matched.
 			case http.StatusForbidden:
 				// Config A snapshot: default-deny route_not_allowed.
-				if got := mustJSONFieldNoT(res.body, "error"); got != "route_not_allowed" {
+				if got := errorFieldNoT(res.body); got != "route_not_allowed" {
 					t.Errorf("churn-probe 403 error = %v, want route_not_allowed", got)
 				}
 			default:
@@ -205,7 +205,7 @@ func TestTCNFR02ConcurrencyAndReloadChurn(t *testing.T) {
 				t.Errorf("churn-blocked status = %d %q, want 403", res.status, res.body)
 				continue
 			}
-			got := mustJSONFieldNoT(res.body, "error")
+			got := errorFieldNoT(res.body)
 			if got != "path_blocked" && got != "route_not_allowed" {
 				t.Errorf("churn-blocked error = %v, want path_blocked or route_not_allowed", got)
 			}
@@ -244,12 +244,12 @@ func TestTCNFR02ConcurrencyAndReloadChurn(t *testing.T) {
 	}
 }
 
-func mustJSONFieldNoT(body, key string) any {
+func errorFieldNoT(body string) any {
 	var m map[string]any
 	if err := json.Unmarshal([]byte(body), &m); err != nil {
 		return nil
 	}
-	return m[key]
+	return m["error"]
 }
 
 func assertHeaderValuesNoT(t *testing.T, rec testutil.RecordedRequest, name string, want string) {
@@ -342,11 +342,8 @@ func TestTCNFR03ResourceHygieneUnderChurn(t *testing.T) {
 	for {
 		runtime.GC()
 		lastG = runtime.NumGoroutine()
-		fdOK := true
-		lastFD, fdOK = countFDs()
-		if !hasFD {
-			fdOK = true
-		}
+		fd, fdOK := countFDs()
+		lastFD = fd
 		okG := lastG <= baselineG+25
 		okFD := !hasFD || !fdOK || lastFD <= baselineFD+15
 		if okG && okFD {

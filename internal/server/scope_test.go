@@ -277,7 +277,6 @@ func TestTCScope11RouteTableCoverage(t *testing.T) {
 
 	expectedUpstream := 0
 	for _, rule := range config.DefaultRoutes() {
-		rule := rule
 		t.Run(rule.Scope+" "+rule.Methods[0]+" "+rule.Path, func(t *testing.T) {
 			path := concretePath(rule.Path)
 			method := rule.Methods[0]

@@ -208,7 +208,7 @@ func probeStatus(addr, path string) (int, error) {
 func waitMainReady(t *testing.T, addr string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
-	lastErr := "no attempt"
+	var lastErr string
 	for {
 		status, err := probeStatus(addr, "/readyz")
 		if err == nil && status == http.StatusOK {
@@ -460,6 +460,7 @@ func TestTCMainConfig12GracefulShutdownDrainsStreams(t *testing.T) {
 // TestMainHelperProcess is a subprocess entrypoint that invokes the real main()
 // with arguments after "--" so exit codes can be asserted.
 func TestMainHelperProcess(t *testing.T) {
+	t.Helper()
 	if os.Getenv("HINDSIGHT_OIDC_MAIN_HELPER") != "1" {
 		return
 	}

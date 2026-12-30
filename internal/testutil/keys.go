@@ -12,7 +12,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"math/big"
-	"strings"
 	"sync"
 )
 
@@ -113,20 +112,6 @@ func bigIntBytes(n *big.Int) []byte {
 		return []byte{0}
 	}
 	return n.Bytes()
-}
-
-// base64RawURLDecode decodes unpadded base64url, accepting both padded and
-// unpadded input. Exposed to tests via the package (lowercase on purpose:
-// it is an internal detail, used by the self-test keyfunc).
-func base64RawURLDecode(s string) ([]byte, error) {
-	if i := strings.IndexByte(s, '='); i >= 0 {
-		s = s[:i]
-	}
-	b, err := base64.RawURLEncoding.DecodeString(s)
-	if err != nil {
-		return nil, fmt.Errorf("testutil: decode base64url: %w", err)
-	}
-	return b, nil
 }
 
 func randomKID() (string, error) {

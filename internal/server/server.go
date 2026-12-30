@@ -166,7 +166,7 @@ func (s *Server) handle(w *statusWriter, r *http.Request, cfg *RuntimeConfig, st
 	token, err := bearerToken(r)
 	if err != nil {
 		reason := obs.ReasonMalformed
-		if err == errNoAuthHeader {
+		if errors.Is(err, errNoAuthHeader) {
 			reason = obs.ReasonMissingToken
 		}
 		s.authFailure(w, st, reason, err)

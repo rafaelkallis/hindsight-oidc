@@ -9,8 +9,9 @@ import (
 
 func defaultPolicy(t *testing.T) *authz.Policy {
 	t.Helper()
-	rules := make([]authz.Rule, 0)
-	for _, r := range config.DefaultRoutes() {
+	defaults := config.DefaultRoutes()
+	rules := make([]authz.Rule, 0, len(defaults))
+	for _, r := range defaults {
 		rules = append(rules, authz.Rule{Methods: r.Methods, Path: r.Path, Scope: r.Scope})
 	}
 	p, err := authz.NewPolicy(rules)
