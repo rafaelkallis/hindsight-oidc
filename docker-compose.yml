@@ -1,0 +1,23 @@
+# Production-shaped compose stack for hindsight-oidc.
+# Secrets are injected via environment variables, never committed.
+services:
+  companion:
+    build: .
+    image: hindsight-oidc:local
+    ports:
+      - "8080:8080"
+    environment:
+      - HINDSIGHT_API_KEY=${HINDSIGHT_API_KEY:?set HINDSIGHT_API_KEY in your environment}
+    volumes:
+      - ./config.example.yaml:/etc/hindsight-oidc/config.yaml:ro
+    depends_on:
+      - hindsight-stub
+    # No container healthcheck: distroless has no shell/curl. Use K8s
+    # httpGet probes against /healthz once wired.
+    restart: unless-stopped
+
+  # Placeholder upstream. Replace with the real Hindsight API or the e2e mock.
+  hindsight-stub:
+    image: gcr.io/distroless/static-debian12:nonroot
+    command: ["true"]
+    restart: "no"

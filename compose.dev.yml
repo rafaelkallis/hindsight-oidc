@@ -1,0 +1,28 @@
+# Development compose stack: companion + stub Hindsight + placeholder Pocket ID.
+# Mounts the repo config directly and passes through a dev Hindsight API key.
+services:
+  companion:
+    build: .
+    image: hindsight-oidc:dev
+    ports:
+      - "8080:8080"
+    environment:
+      - HINDSIGHT_API_KEY=${HINDSIGHT_API_KEY:-dev-hindsight-api-key}
+    volumes:
+      - ./config.example.yaml:/etc/hindsight-oidc/config.yaml:ro
+    depends_on:
+      - hindsight-stub
+      - pocketid-stub
+
+  # Stub Hindsight API. The real upstream is injected via hindsight.base_url.
+  hindsight-stub:
+    image: gcr.io/distroless/static-debian12:nonroot
+    command: ["true"]
+    restart: "no"
+
+  # Placeholder Pocket ID issuer. The e2e stack runs a mock OIDC provider
+  # serving /.well-known/openid-configuration and a JWKS endpoint.
+  pocketid-stub:
+    image: gcr.io/distroless/static-debian12:nonroot
+    command: ["true"]
+    restart: "no"
