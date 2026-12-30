@@ -1,0 +1,150 @@
+# Example configuration for hindsight-oidc.
+# Mirrors the reference schema in specification.md section 5 (1:1).
+#
+# Every scalar, string-list, and string->string-list map value can be
+# overridden by an environment variable named
+# HINDSIGHT_OIDC_<SECTION>_<FIELD> (uppercase; nested blocks joined by
+# underscores, e.g. HINDSIGHT_OIDC_HINDSIGHT_BASE_URL,
+# HINDSIGHT_OIDC_OIDC_AUDIENCES, HINDSIGHT_OIDC_HEADERS_STRIP_PREFIXES).
+# Empty environment variables are treated as unset. Lists are comma-separated;
+# maps are k=v1:v2,... The structured list authorization.routes is YAML-only.
+
+server:
+  listen_addr: ":8080"
+  read_header_timeout: "5s"
+  stream_response_timeout: "300s"
+  shutdown_timeout: "30s"
+  max_header_bytes: 32768
+  # Streaming request-body cap in bytes; 0 disables the cap.
+  max_request_body_bytes: 10485760
+  allowed_methods: ["GET", "POST", "PUT", "PATCH", "DELETE"]
+
+oidc:
+  issuer_url: "https://id.logarithmus.ch"
+  # Optional: when empty, discovered via issuer_url + /.well-known/openid-configuration.
+  jwks_url: "https://id.logarithmus.ch/.well-known/jwks.json"
+  # Per-app Pocket-ID API resource audience. Tokens for any other audience
+  # (e.g. https://inference.logarithmus.ch) are rejected.
+  audiences: ["https://memory.int.logarithmus.ch"]
+  jwks_refresh_interval: "15m"
+  jwks_min_refresh_cooldown: "10s"
+  clock_skew: "30s"
+
+hindsight:
+  base_url: "http://hindsight.memory.svc.cluster.local:8888"
+  # Name of the environment variable holding the Hindsight static tenant API
+  # key (the value of HINDSIGHT_API_TENANT_API_KEY on the Hindsight side).
+  # The companion reads it at load time; if it is unset (and no inline value
+  # is provided) startup fails with a generic error. Never put the actual
+  # key in this file -- use a Kubernetes Secret -> env var instead.
+  api_key_env: "HINDSIGHT_API_KEY"
+  blocked_path_prefixes:
+    - "/mcp"
+    - "/ui"
+    - "/docs"
+    - "/redoc"
+    - "/openapi.json"
+
+authorization:
+  # JWT claim injected as the x-user-id header; must be a non-empty visible
+  # ASCII string without whitespace/control characters (<= 256 bytes).
+  subject_claim: "sub"
+  # Claims searched for granted scopes (union). Accepts a space-delimited
+  # string or an array of strings. Missing claims => empty scope set (403).
+  scope_claim_names: ["scope", "scp"]
+  # Ordered allow-list, first match wins; matching is exact and
+  # case-sensitive on the decoded path (query string excluded). {name}
+  # matches one non-empty segment; a trailing /* matches the prefix path
+  # itself and any suffix. Any route not matched here is denied with
+  # 403 route_not_allowed (default-deny). Bank collection endpoints
+  # (GET/POST /v1/default/banks) and bank-config routes are intentionally
+  # absent. Re-verify against the pinned Hindsight OpenAPI (TODO).
+  routes:
+    # --- memory:read ---
+    - methods: ["POST"]
+      path: "/v1/default/banks/{bank_id}/memories/recall"
+      scope: "memory:read"
+    - methods: ["POST"]
+      path: "/v1/default/banks/{bank_id}/reflect"
+      scope: "memory:read"
+    - methods: ["GET"]
+      path: "/v1/default/banks/{bank_id}/graph"
+      scope: "memory:read"
+    - methods: ["GET"]
+      path: "/v1/default/banks/{bank_id}/profile"
+      scope: "memory:read"
+    - methods: ["GET"]
+      path: "/v1/default/banks/{bank_id}/memories/{memory_id}"
+      scope: "memory:read"
+    - methods: ["GET"]
+      path: "/v1/default/banks/{bank_id}/audit/*"
+      scope: "memory:read"
+    - methods: ["GET"]
+      path: "/v1/default/banks/{bank_id}/export"
+      scope: "memory:read"
+    - methods: ["GET"]
+      path: "/v1/default/banks/{bank_id}/mental-models"
+      scope: "memory:read"
+    - methods: ["GET"]
+      path: "/v1/default/banks/{bank_id}/mental-models/{mental_model_id}"
+      scope: "memory:read"
+    - methods: ["GET"]
+      path: "/v1/default/banks/{bank_id}/operations/{operation_id}"
+      scope: "memory:read"
+    # --- memory:write ---
+    - methods: ["POST"]
+      path: "/v1/default/banks/{bank_id}/memories"
+      scope: "memory:write"
+    - methods: ["DELETE"]
+      path: "/v1/default/banks/{bank_id}/memories"
+      scope: "memory:write"
+    - methods: ["DELETE"]
+      path: "/v1/default/banks/{bank_id}/memories/{memory_id}"
+      scope: "memory:write"
+    - methods: ["POST"]
+      path: "/v1/default/banks/{bank_id}/memories/clear"
+      scope: "memory:write"
+    - methods: ["POST"]
+      path: "/v1/default/banks/{bank_id}/mental-models"
+      scope: "memory:write"
+    - methods: ["PATCH"]
+      path: "/v1/default/banks/{bank_id}/mental-models/{mental_model_id}"
+      scope: "memory:write"
+    - methods: ["DELETE"]
+      path: "/v1/default/banks/{bank_id}/mental-models/{mental_model_id}"
+      scope: "memory:write"
+    - methods: ["POST"]
+      path: "/v1/default/banks/{bank_id}/mental-models/{mental_model_id}/refresh"
+      scope: "memory:write"
+
+headers:
+  # Injected upstream exactly once (replaces any client-supplied variants).
+  # Must be listed in Hindsight's HINDSIGHT_API_EXTENSION_PASSTHROUGH_HEADERS
+  # (HINDSIGHT_API_EXTENSION_PASSTHROUGH_HEADERS=x-user-id).
+  user_id_header: "x-user-id"
+  # Client-supplied headers with these prefixes are stripped case-insensitively.
+  strip_prefixes: ["x-hindsight-"]
+  # Output trace header: sent upstream and echoed on the response.
+  trace_id_header: "x-trace-id"
+  # Incoming trace headers checked in order; the first valid value is reused
+  # (traceparent contributes its 32-hex trace-id field); otherwise a UUIDv4
+  # is generated.
+  trace_id_incoming_headers: ["x-trace-id", "x-request-id", "traceparent"]
+
+observability:
+  log_level: "info"
+  metrics_path: "/metrics"
+  healthz_path: "/healthz"
+  readyz_path: "/readyz"
+
+# ----------------------------------------------------------------------------
+# Secrets (do NOT commit real values; provide via environment variables):
+#
+#   HINDSIGHT_API_KEY   Hindsight static tenant API key (the value of
+#                       HINDSIGHT_API_TENANT_API_KEY on the Hindsight side),
+#                       injected as the upstream Authorization Bearer token.
+#
+# Optional inline alternative (not recommended for production):
+#   hindsight:
+#     api_key: "<inline value -- dev/testing only>"
+# ----------------------------------------------------------------------------
