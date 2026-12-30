@@ -35,30 +35,41 @@ type keyCache struct {
 	refreshMu   sync.Mutex
 	lastAttempt time.Time
 
-	ctx context.Context
+	ctx    context.Context
+	cancel context.CancelFunc
 
 	group singleflight.Group
 
 	stopOnce sync.Once
 	done     chan struct{}
+	wg       sync.WaitGroup
 }
 
 // newKeyCache builds a cache and immediately attempts an initial load in
 // the background (the constructor does not block on the network).
 func newKeyCache(ctx context.Context, fetcher *jwksFetcher, o Options, logger *slog.Logger) *keyCache {
+	cacheCtx, cancel := context.WithCancel(ctx)
 	c := &keyCache{
 		fetcher:         fetcher,
 		logger:          logger,
 		refreshInterval: o.JWKSRefreshInterval,
 		minCooldown:     o.JWKSMinRefreshCooldown,
 		done:            make(chan struct{}),
-		ctx:             ctx,
+		ctx:             cacheCtx,
+		cancel:          cancel,
 	}
 	if logger == nil {
 		c.logger = slog.Default()
 	}
-	go c.initialLoad(ctx)
-	go c.refreshLoop(ctx)
+	c.wg.Add(2)
+	go func() {
+		defer c.wg.Done()
+		c.initialLoad(cacheCtx)
+	}()
+	go func() {
+		defer c.wg.Done()
+		c.refreshLoop(cacheCtx)
+	}()
 	return c
 }
 
@@ -224,7 +235,9 @@ func (c *keyCache) Ready() bool {
 	return c.ready
 }
 
-// Close stops the background refresh loop (safe to call multiple times).
+// Close stops the background refresh loop and waits for all background
+// goroutines to exit (safe to call multiple times).
 func (c *keyCache) Close() {
-	c.stopOnce.Do(func() { close(c.done) })
+	c.cancel()
+	c.wg.Wait()
 }
