@@ -41,6 +41,7 @@ acceptance suite: `tests.md`; example config: `config.example.yaml`.
 - **Lint:** dockerized `golangci/golangci-lint:v2.13.2 golangci-lint run ./...` (config `.golangci.yml`; must report 0 issues).
 - **E2E:** `bash e2e/run.sh` (full incl. TC-NFR-01 loadgen; artifacts gitignored under `e2e/report/`); PRs use `bash e2e/run.sh --skip-loadgen`. Requires Docker Compose v2, curl, jq, python3.
 - **Specs:** `specification.md` and `tests.md` are normative and committed on `docs/spec`; do not edit their content without an explicit decision (record deviations here/report instead).
+- **License:** `AGPL-3.0-only` (GNU Affero General Public License v3.0, see `LICENSE`); third-party notices in `THIRD_PARTY_NOTICES.md`. Because this is a network service, AGPL Section 13 (source offer to network users) applies.
 
 ## Related context
 
